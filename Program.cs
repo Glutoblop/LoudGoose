@@ -5,6 +5,7 @@ using Discord.WebSocket;
 using LoudGoose.Core.Interfaces;
 using LoudGoose.Core.Logging;
 using LoudGoose.Database;
+using LoudGoose.Service;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -45,6 +46,7 @@ namespace LoudGoose
                     }))
                     .AddSingleton<ILogger>(s => new ConsoleLogger(ConstantData.LogType))
                     .AddSingleton<IDatabase>(s => new CachedDatabase())
+                    .AddSingleton<TwitchLiveService>(s => new TwitchLiveService(s))
                 ).Build();
 
             await RunAsync(host);
@@ -62,7 +64,7 @@ namespace LoudGoose
             await services.GetRequiredService<InteractionHandler>().InitialiseAsync();
 
             var db = services.GetRequiredService<IDatabase>();
-            await db.Init("ActiveCheckCache");
+            await db.Init("LoudGooseCache");
 
             client.Log += async (LogMessage msg) => { Console.WriteLine($"[{DateTime.Now:t}] Log: {msg}"); };
             sCommands.Log += async (LogMessage msg) => { Console.WriteLine($"[{DateTime.Now:t}] Interaction: {msg}"); };
@@ -101,6 +103,9 @@ namespace LoudGoose
             await client.LoginAsync(TokenType.Bot, config["discordtoken"]);
 
             await client.StartAsync();
+
+            TwitchLiveService twitchService = services.GetRequiredService<TwitchLiveService>();
+            twitchService.Start(config["ClientId"], config["AccessToken"]);
 
             await Task.Delay(-1);
         }

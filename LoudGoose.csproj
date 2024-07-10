@@ -9,8 +9,21 @@
 
   <ItemGroup>
     <Compile Remove="Scripts\**" />
+    <Compile Remove="TwitchLive\.vs\**" />
     <EmbeddedResource Remove="Scripts\**" />
+    <EmbeddedResource Remove="TwitchLive\.vs\**" />
     <None Remove="Scripts\**" />
+    <None Remove="TwitchLive\.vs\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="config.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="config.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>
@@ -19,12 +32,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="7.0.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="7.0.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="7.0.0" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Update="config.json">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
+    <PackageReference Include="TwitchLib.Api" Version="3.9.0" />
   </ItemGroup>
 
   <ItemGroup>

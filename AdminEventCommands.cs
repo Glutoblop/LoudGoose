@@ -2,6 +2,7 @@
 using Discord.Interactions;
 using LoudGoose.Core.Interfaces;
 using LoudGoose.Data;
+using LoudGoose.Service;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LoudGoose
@@ -18,27 +19,17 @@ namespace LoudGoose
 
         [EnabledInDm(false)]
         [DefaultMemberPermissions(GuildPermission.Administrator)]
-        [SlashCommand("giveaway_role", "Assign user role required to perform giveaways", runMode: RunMode.Async)]
-        public async Task AddReactionRoleToMessage(
-            [Summary(name: "Role", description: "The role required to perform giveaways")] IRole role)
+        [SlashCommand("add_twitch_channel", "Add notification for this twitch channel going live.", runMode: RunMode.Async)]
+        public async Task AddTwitchChannel(ITextChannel channel, string twitchUsername, string customDescription)
         {
             await DeferAsync(true);
 
-            var db = _Services.GetRequiredService<IDatabase>();
-            RoleData roleData = await db.GetAsync<RoleData>($"RoleData/{Context.Guild.Id}");
-            if (roleData == null)
-            {
-                roleData = new RoleData()
-                {
-                    RoleId = role.Id
-                };
-            }
-
-            await db.PutAsync($"RoleData/{Context.Guild.Id}", roleData);
+            TwitchLiveService twitchService = _Services.GetRequiredService<TwitchLiveService>();
+            await twitchService.AddTwitchChannel(channel.Id, twitchUsername, Context.Guild.Id, customDescription);
 
             await ModifyOriginalResponseAsync(properties =>
             {
-                properties.Content = $"{role.Mention} is required to perform Giveaways";
+                properties.Content = $"When {twitchUsername} goes live, a notification will be put in {channel.Mention}.";
             });
         }
     }

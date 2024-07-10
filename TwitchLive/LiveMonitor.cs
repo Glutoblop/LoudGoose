@@ -1,4 +1,10 @@
-﻿namespace LoudGoose.TwitchLive
+﻿using TwitchLib.Api;
+using TwitchLib.Api.Helix.Models.Users.GetUsers;
+using TwitchLib.Api.Services;
+using TwitchLib.Api.Services.Events;
+using TwitchLib.Api.Services.Events.LiveStreamMonitor;
+
+namespace LoudGoose.TwitchLive
 {
     public class LiveMonitor
     {
@@ -8,14 +14,16 @@
         private LiveStreamMonitorService Monitor;
         private TwitchAPI API;
 
+        private List<string> _Usernames = new List<string>();
+
+        public event Action<OnStreamOnlineArgs> OnStreamOnline;
+        public event Action<OnStreamOfflineArgs> OnStreamOffline;
+
         public LiveMonitor(string clientId, string accessToken)
         {
             _ClientId = clientId;
             _AccessToken = accessToken;
-        }
 
-        public async Task ConfigLiveMonitorAsync()
-        {
             API = new TwitchAPI
             {
                 Settings =
@@ -29,35 +37,49 @@
 
             Monitor.OnStreamOnline += Monitor_OnStreamOnline;
             Monitor.OnStreamOffline += Monitor_OnStreamOffline;
-            Monitor.OnStreamUpdate += Monitor_OnStreamUpdate;
 
             Monitor.OnServiceStarted += Monitor_OnServiceStarted;
             Monitor.OnChannelsSet += Monitor_OnChannelsSet;
+        }
 
-            var users = await API.Helix.Users.GetUsersAsync(null, new List<string>() { "gluto" }, null);
+        public void Start(params string[] userNames)
+        {
+            _Usernames = userNames.ToList();
+            Restart();
+        }
 
-            List<string> lst = users.Users.Select(s => s.Id).ToList();
+        private async void Restart()
+        {
+            if (Monitor.Enabled)
+            {
+                Monitor.Stop();
+            }
+
+            GetUsersResponse? userResponse = await API.Helix.Users.GetUsersAsync(null, _Usernames, null);
+
+            if (!userResponse.Users.Any())
+            {
+                return;
+            }
+
+            List<string> lst = userResponse.Users.Select(s => s.Id).ToList();
             Monitor.SetChannelsById(lst);
 
             Monitor.Start(); //Keep at the end!
 
             await Task.Delay(-1);
-
         }
 
         private void Monitor_OnStreamOnline(object sender, OnStreamOnlineArgs e)
         {
             Console.WriteLine($"Monitor_OnStreamOnline");
-        }
-
-        private void Monitor_OnStreamUpdate(object sender, OnStreamUpdateArgs e)
-        {
-            Console.WriteLine($"Monitor_OnStreamUpdate");
+            OnStreamOnline?.Invoke(e);
         }
 
         private void Monitor_OnStreamOffline(object sender, OnStreamOfflineArgs e)
         {
             Console.WriteLine($"Monitor_OnStreamOffline");
+            OnStreamOffline?.Invoke(e);
         }
 
         private void Monitor_OnChannelsSet(object sender, OnChannelsSetArgs e)
