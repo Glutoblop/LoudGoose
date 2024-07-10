@@ -1,4 +1,6 @@
-﻿using LoudGoose.Core.Interfaces;
+﻿using Discord;
+using Discord.WebSocket;
+using LoudGoose.Core.Interfaces;
 using LoudGoose.Data;
 using LoudGoose.TwitchLive;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,17 +55,85 @@ namespace LoudGoose.Service
         private void LiveMonitorOnOnStreamOnline(OnStreamOnlineArgs obj)
         {
             Stream? streamData = obj.Stream;
-            Task.Run(() => Task_StreamOnline(streamData.UserName));
+            Task.Run(() => Task_StreamOnline(streamData.UserName, streamData.ThumbnailUrl));
         }
 
-        private async Task Task_StreamOnline(string twitchUsername)
+        private async Task Task_StreamOnline(string twitchUsername, string imgUrl = null)
         {
-            TwitchConfigData channels = await TwitchConfigData.GetOrCreate(_Services, twitchUsername);
+            DiscordSocketClient client = _Services.GetRequiredService<DiscordSocketClient>();
+
+            TwitchConfigData config = await TwitchConfigData.GetOrCreate(_Services, twitchUsername);
+
+            foreach (KeyValuePair<ulong, TwitchGuildData> guildConfig in config.Guilds)
+            {
+                ulong guildId = guildConfig.Key;
+                SocketGuild? guild = client.GetGuild(guildId);
+                if (guild == null) continue;
+
+                TwitchGuildData guildData = guildConfig.Value;
+
+                foreach (KeyValuePair<ulong, TwitchChannelData> channelConfig in guildData.Channels)
+                {
+                    ulong channelId = channelConfig.Key;
+                    ITextChannel? channel = guild.GetChannel(channelId) as ITextChannel;
+                    if (channel == null) continue;
+
+                    TwitchChannelData channelData = channelConfig.Value;
+
+                    foreach (ulong msgId in channelData.Messages)
+                    {
+                        var msg = await channel.GetMessageAsync(msgId);
+                        if(msg == null) continue;
+                        await msg.DeleteAsync();
+                    }
+                    config.Guilds[guildId].Channels[channelId].Messages.Clear();
+                    
+                    var msgSent = await channel.SendMessageAsync(
+                        $"{channelData.CustomDescription}\nhttps://twitch.tv/{twitchUsername}"
+                    );
+                    config.Guilds[guildId].Channels[channelId].Messages.Add(msgSent.Id);
+                    await TwitchConfigData.Update(_Services, config);
+                }
+            }
+
         }
 
         private void _LiveMonitor_OnStreamOffline(OnStreamOfflineArgs obj)
         {
             Stream? streamData = obj.Stream;
+            Task.Run(() => Task_StreamOffline(streamData.UserName));
+        }
+
+        private async Task Task_StreamOffline(string twitchUsername)
+        {
+            DiscordSocketClient client = _Services.GetRequiredService<DiscordSocketClient>();
+
+            TwitchConfigData config = await TwitchConfigData.GetOrCreate(_Services, twitchUsername);
+
+            foreach (KeyValuePair<ulong, TwitchGuildData> guildConfig in config.Guilds)
+            {
+                ulong guildId = guildConfig.Key;
+                SocketGuild? guild = client.GetGuild(guildId);
+                if (guild == null) continue;
+
+                TwitchGuildData guildData = guildConfig.Value;
+
+                foreach (KeyValuePair<ulong, TwitchChannelData> channelConfig in guildData.Channels)
+                {
+                    ulong channelId = channelConfig.Key;
+                    ITextChannel? channel = guild.GetChannel(channelId) as ITextChannel;
+                    if (channel == null) continue;
+
+                    TwitchChannelData channelData = channelConfig.Value;
+
+                    foreach (ulong msgId in channelData.Messages)
+                    {
+                        var msg = await channel.GetMessageAsync(msgId);
+                        if(msg == null) continue;
+                        await msg.DeleteAsync();
+                    }
+                }
+            }
         }
     }
 }
