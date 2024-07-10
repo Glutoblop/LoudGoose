@@ -55,10 +55,10 @@ namespace LoudGoose.Service
         private void LiveMonitorOnOnStreamOnline(OnStreamOnlineArgs obj)
         {
             Stream? streamData = obj.Stream;
-            Task.Run(() => Task_StreamOnline(streamData.UserName, streamData.ThumbnailUrl));
+            Task.Run(() => Task_StreamOnline(streamData.UserName));
         }
 
-        private async Task Task_StreamOnline(string twitchUsername, string imgUrl = null)
+        private async Task Task_StreamOnline(string twitchUsername)
         {
             DiscordSocketClient client = _Services.GetRequiredService<DiscordSocketClient>();
 
