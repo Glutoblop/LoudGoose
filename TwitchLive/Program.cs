@@ -1,7 +1,7 @@
 ﻿
 
+using LoudGoose.TwitchLive;
 using Newtonsoft.Json;
-using TwitchLiveNotifier;
 
 ConfigData? config = JsonConvert.DeserializeObject<ConfigData>(File.ReadAllText("config.json"));
 

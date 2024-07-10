@@ -1,4 +1,4 @@
-﻿namespace TwitchLiveNotifier
+﻿namespace LoudGoose.TwitchLive
 {
     public class ConfigData
     {

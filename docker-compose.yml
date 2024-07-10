@@ -1,0 +1,13 @@
+name: loudgoose
+
+services:
+
+  loudgoose:
+    restart: always
+    build: .
+    volumes:
+      - cached_db:/app/LoudGooseCache
+    
+
+volumes:
+  cached_db:

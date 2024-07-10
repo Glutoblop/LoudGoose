@@ -1,9 +1,4 @@
-﻿using TwitchLib.Api;
-using TwitchLib.Api.Services;
-using TwitchLib.Api.Services.Events;
-using TwitchLib.Api.Services.Events.LiveStreamMonitor;
-
-namespace TwitchLiveNotifier
+﻿namespace LoudGoose.TwitchLive
 {
     public class LiveMonitor
     {
