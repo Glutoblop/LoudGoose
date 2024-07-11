@@ -35,7 +35,10 @@ namespace LoudGoose.Service
             var db = _Services.GetRequiredService<IDatabase>();
             TwitchConfigData config = await TwitchConfigData.GetOrCreate(_Services, twitchChannelName);
 
-            config.Guilds.TryAdd(guildId, new TwitchGuildData());
+            config.Guilds.TryAdd(guildId, new TwitchGuildData()
+            {
+                GuildId = guildId
+            });
             config.Guilds[guildId].Channels.TryAdd(discordChannelId, new TwitchChannelData()
             {
                 CustomDescription = customDescription
