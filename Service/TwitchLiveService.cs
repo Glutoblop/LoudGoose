@@ -20,14 +20,25 @@ namespace LoudGoose.Service
             _Services = services;
         }
 
-        public void Start(string clientId, string accessToken)
+        public void Init(string clientId, string accessToken)
         {
             _LiveMonitor = new LiveMonitor(clientId, accessToken);
 
             _LiveMonitor.OnStreamOnline += LiveMonitorOnOnStreamOnline;
             _LiveMonitor.OnStreamOffline += _LiveMonitor_OnStreamOffline;
+        }
 
-            _LiveMonitor.Start();
+        public async Task Start()
+        {
+            var db = _Services.GetRequiredService<IDatabase>();
+            var userNames = new List<string>();
+            await db.GetAllAsync<TwitchConfigData>("TwitchStreamers", (path, data) =>
+            {
+                userNames.Add(data.TwitchChannelName);
+                return false;
+            });
+
+            _LiveMonitor.Start(userNames.ToArray());
         }
 
         public async Task AddTwitchChannel(ulong discordChannelId, string twitchChannelName, ulong guildId, string customDescription)

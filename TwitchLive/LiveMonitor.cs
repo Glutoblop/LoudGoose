@@ -72,13 +72,13 @@ namespace LoudGoose.TwitchLive
 
         private void Monitor_OnStreamOnline(object sender, OnStreamOnlineArgs e)
         {
-            Console.WriteLine($"Monitor_OnStreamOnline");
+            Console.WriteLine($"Monitor_OnStreamOnline: {e.Stream.UserName}");
             OnStreamOnline?.Invoke(e);
         }
 
         private void Monitor_OnStreamOffline(object sender, OnStreamOfflineArgs e)
         {
-            Console.WriteLine($"Monitor_OnStreamOffline");
+            Console.WriteLine($"Monitor_OnStreamOffline: {e.Stream.UserName}");
             OnStreamOffline?.Invoke(e);
         }
 

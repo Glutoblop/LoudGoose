@@ -66,6 +66,9 @@ namespace LoudGoose
             var db = services.GetRequiredService<IDatabase>();
             await db.Init("LoudGooseCache");
 
+            TwitchLiveService twitchService = services.GetRequiredService<TwitchLiveService>();
+            twitchService.Init(config["ClientId"], config["AccessToken"]);
+
             client.Log += async (LogMessage msg) => { Console.WriteLine($"[{DateTime.Now:t}] Log: {msg}"); };
             sCommands.Log += async (LogMessage msg) => { Console.WriteLine($"[{DateTime.Now:t}] Interaction: {msg}"); };
 
@@ -80,12 +83,14 @@ namespace LoudGoose
                     if (clientReady) continue;
                 }
 
+                await services.GetRequiredService<TwitchLiveService>().Start();
+
                 clientReady = true;
             };
 
-            client.Connected += () =>
+            client.Connected += async () =>
             {
-                return Task.CompletedTask;
+                await services.GetRequiredService<TwitchLiveService>().Start();
             };
 
             client.Disconnected += exception =>
@@ -103,9 +108,6 @@ namespace LoudGoose
             await client.LoginAsync(TokenType.Bot, config["discordtoken"]);
 
             await client.StartAsync();
-
-            TwitchLiveService twitchService = services.GetRequiredService<TwitchLiveService>();
-            twitchService.Start(config["ClientId"], config["AccessToken"]);
 
             await Task.Delay(-1);
         }
