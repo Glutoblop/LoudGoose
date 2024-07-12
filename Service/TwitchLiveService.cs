@@ -2,8 +2,11 @@
 using Discord.WebSocket;
 using LoudGoose.Core.Interfaces;
 using LoudGoose.Data;
-using LoudGoose.TwitchLive;
 using Microsoft.Extensions.DependencyInjection;
+using TwitchLib.Api;
+using TwitchLib.Api.Helix.Models.Users.GetUsers;
+using TwitchLib.Api.Services;
+using TwitchLib.Api.Services.Events;
 using TwitchLib.Api.Services.Events.LiveStreamMonitor;
 using Stream = TwitchLib.Api.Helix.Models.Streams.GetStreams.Stream;
 
@@ -13,7 +16,13 @@ namespace LoudGoose.Service
     {
         private readonly IServiceProvider _Services;
 
-        private LiveMonitor _LiveMonitor;
+        private string _ClientId;
+        private string _AccessToken;
+
+        private LiveStreamMonitorService _Monitor;
+        private TwitchAPI _API;
+
+        private List<TwitchConfigData> _Configs = new();
 
         public TwitchLiveService(IServiceProvider services)
         {
@@ -22,23 +31,63 @@ namespace LoudGoose.Service
 
         public void Init(string clientId, string accessToken)
         {
-            _LiveMonitor = new LiveMonitor(clientId, accessToken);
+            _ClientId = clientId;
+            _AccessToken = accessToken;
 
-            _LiveMonitor.OnStreamOnline += LiveMonitorOnOnStreamOnline;
-            _LiveMonitor.OnStreamOffline += _LiveMonitor_OnStreamOffline;
+            _API = new TwitchAPI
+            {
+                Settings =
+                {
+                    ClientId = _ClientId,
+                    AccessToken = _AccessToken
+                }
+            };
+
+            _Monitor = new LiveStreamMonitorService(_API, 30, 100);
+
+            _Monitor.OnStreamOnline += Monitor_OnStreamOnline;
+            _Monitor.OnStreamOffline += Monitor_OnStreamOffline;
+
+            _Monitor.OnServiceStarted += Monitor_OnServiceStarted;
+            _Monitor.OnChannelsSet += Monitor_OnChannelsSet;
         }
 
-        public async Task Start()
+
+        public async Task<List<User>> GetUserFromName(List<string> twitchUserName)
         {
+            GetUsersResponse? userResponse = await _API.Helix.Users.GetUsersAsync(null, twitchUserName, _AccessToken);
+            return userResponse.Users.ToList();
+        }
+
+        public void Start()
+        {
+            Restart();
+        }
+
+        private async void Restart()
+        {
+            if (_Monitor.Enabled)
+            { 
+                _Monitor.Stop();
+            }
+
             var db = _Services.GetRequiredService<IDatabase>();
-            var userNames = new List<string>();
+            _Configs = new();
             await db.GetAllAsync<TwitchConfigData>("TwitchStreamers", (path, data) =>
             {
-                userNames.Add(data.TwitchChannelName);
+                _Configs.Add(data);
                 return false;
             });
 
-            _LiveMonitor.Start(userNames.ToArray());
+            if (_Configs.Count == 0)
+            {
+                return;
+            }
+
+            List<string> ids = _Configs.Select(s => s.TwitchId).ToList();
+            _Monitor.SetChannelsById(ids);
+
+            _Monitor.Start();
         }
 
         public async Task AddTwitchChannel(ulong discordChannelId, string twitchChannelName, ulong guildId, string customDescription)
@@ -56,66 +105,79 @@ namespace LoudGoose.Service
             });
             await TwitchConfigData.Update(_Services, config);
 
-            var userNames = new List<string>();
-            await db.GetAllAsync<TwitchConfigData>("TwitchStreamers", (path, data) =>
-            {
-                userNames.Add(data.TwitchChannelName);
-                return false;
-            });
-
-            _LiveMonitor.Start(userNames.ToArray());
+            Restart();
         }
 
-        private void LiveMonitorOnOnStreamOnline(OnStreamOnlineArgs obj)
+        private void Monitor_OnStreamOnline(object? sender, OnStreamOnlineArgs e)
         {
-            Stream? streamData = obj.Stream;
-            Task.Run(() => Task_StreamOnline(streamData.UserName));
+            Console.WriteLine($"Monitor_OnStreamOnline: {e.Stream.UserName}");
+
+            Stream? streamData = e.Stream;
+            Task.Run(() => Task_StreamOnline(streamData.UserLogin));
+        }
+
+        private void Monitor_OnStreamOffline(object? sender, OnStreamOfflineArgs e)
+        {
+            Console.WriteLine($"Monitor_OnStreamOffline: {e.Stream.UserName}");
+            Stream? streamData = e.Stream;
+            Task.Run(() => Task_StreamOffline(streamData.UserLogin));
+        }
+
+        private void Monitor_OnChannelsSet(object? sender, OnChannelsSetArgs e)
+        {
+            string channels = _Configs.Aggregate("", (current, config) => current + $"* {config.TwitchChannelName} [{config.TwitchId}]\n");
+            Console.WriteLine($"Monitor_OnChannelsSet:\n{channels}");
+        }
+
+        private void Monitor_OnServiceStarted(object? sender, OnServiceStartedArgs e)
+        {
+            Console.WriteLine($"Monitor_OnServiceStarted");
         }
 
         private async Task Task_StreamOnline(string twitchUsername)
         {
-            DiscordSocketClient client = _Services.GetRequiredService<DiscordSocketClient>();
-
-            TwitchConfigData config = await TwitchConfigData.GetOrCreate(_Services, twitchUsername);
-
-            foreach (KeyValuePair<ulong, TwitchGuildData> guildConfig in config.Guilds)
+            try
             {
-                ulong guildId = guildConfig.Key;
-                SocketGuild? guild = client.GetGuild(guildId);
-                if (guild == null) continue;
+                DiscordSocketClient client = _Services.GetRequiredService<DiscordSocketClient>();
 
-                TwitchGuildData guildData = guildConfig.Value;
+                TwitchConfigData config = await TwitchConfigData.GetOrCreate(_Services, twitchUsername);
 
-                foreach (KeyValuePair<ulong, TwitchChannelData> channelConfig in guildData.Channels)
+                foreach (KeyValuePair<ulong, TwitchGuildData> guildConfig in config.Guilds)
                 {
-                    ulong channelId = channelConfig.Key;
-                    ITextChannel? channel = guild.GetChannel(channelId) as ITextChannel;
-                    if (channel == null) continue;
+                    ulong guildId = guildConfig.Key;
+                    SocketGuild? guild = client.GetGuild(guildId);
+                    if (guild == null) continue;
 
-                    TwitchChannelData channelData = channelConfig.Value;
+                    TwitchGuildData guildData = guildConfig.Value;
 
-                    foreach (ulong msgId in channelData.Messages)
+                    foreach (KeyValuePair<ulong, TwitchChannelData> channelConfig in guildData.Channels)
                     {
-                        var msg = await channel.GetMessageAsync(msgId);
-                        if(msg == null) continue;
-                        await msg.DeleteAsync();
+                        ulong channelId = channelConfig.Key;
+                        ITextChannel? channel = guild.GetChannel(channelId) as ITextChannel;
+                        if (channel == null) continue;
+
+                        TwitchChannelData channelData = channelConfig.Value;
+
+                        foreach (ulong msgId in channelData.Messages)
+                        {
+                            var msg = await channel.GetMessageAsync(msgId);
+                            if (msg == null) continue;
+                            await msg.DeleteAsync();
+                        }
+                        config.Guilds[guildId].Channels[channelId].Messages.Clear();
+
+                        var msgSent = await channel.SendMessageAsync(
+                            $"{channelData.CustomDescription}\nhttps://twitch.tv/{twitchUsername}"
+                        );
+                        config.Guilds[guildId].Channels[channelId].Messages.Add(msgSent.Id);
+                        await TwitchConfigData.Update(_Services, config);
                     }
-                    config.Guilds[guildId].Channels[channelId].Messages.Clear();
-                    
-                    var msgSent = await channel.SendMessageAsync(
-                        $"{channelData.CustomDescription}\nhttps://twitch.tv/{twitchUsername}"
-                    );
-                    config.Guilds[guildId].Channels[channelId].Messages.Add(msgSent.Id);
-                    await TwitchConfigData.Update(_Services, config);
                 }
             }
-
-        }
-
-        private void _LiveMonitor_OnStreamOffline(OnStreamOfflineArgs obj)
-        {
-            Stream? streamData = obj.Stream;
-            Task.Run(() => Task_StreamOffline(streamData.UserName));
+            catch (Exception e)
+            {
+                Console.WriteLine(e);
+            }
         }
 
         private async Task Task_StreamOffline(string twitchUsername)
@@ -143,9 +205,12 @@ namespace LoudGoose.Service
                     foreach (ulong msgId in channelData.Messages)
                     {
                         var msg = await channel.GetMessageAsync(msgId);
-                        if(msg == null) continue;
+                        if (msg == null) continue;
                         await msg.DeleteAsync();
                     }
+
+                    config.Guilds[guildId].Channels[channelId].Messages.Clear();
+                    await TwitchConfigData.Update(_Services, config);
                 }
             }
         }

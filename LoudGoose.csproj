@@ -9,11 +9,8 @@
 
   <ItemGroup>
     <Compile Remove="Scripts\**" />
-    <Compile Remove="TwitchLive\.vs\**" />
     <EmbeddedResource Remove="Scripts\**" />
-    <EmbeddedResource Remove="TwitchLive\.vs\**" />
     <None Remove="Scripts\**" />
-    <None Remove="TwitchLive\.vs\**" />
   </ItemGroup>
 
   <ItemGroup>

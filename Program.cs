@@ -83,14 +83,14 @@ namespace LoudGoose
                     if (clientReady) continue;
                 }
 
-                await services.GetRequiredService<TwitchLiveService>().Start();
+                services.GetRequiredService<TwitchLiveService>().Start();
 
                 clientReady = true;
             };
 
             client.Connected += async () =>
             {
-                await services.GetRequiredService<TwitchLiveService>().Start();
+                services.GetRequiredService<TwitchLiveService>().Start();
             };
 
             client.Disconnected += exception =>

@@ -1,4 +1,5 @@
 ﻿using LoudGoose.Core.Interfaces;
+using LoudGoose.Service;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LoudGoose.Data
@@ -14,17 +15,25 @@ namespace LoudGoose.Data
         /// <summary>The username of this twitch streamer</summary>
         public string TwitchChannelName { get; set; }
 
+        /// <summary>The ID that the username gets converted to.</summary>
+        public string TwitchId { get; set; }
+
         public Dictionary<ulong, TwitchGuildData> Guilds { get; set; } = new();
 
-        public static async Task<TwitchConfigData> GetOrCreate(IServiceProvider services, string twitchUsername)
+        public static async Task<TwitchConfigData> GetOrCreate(IServiceProvider services, string twitchUserName)
         {
+            var twitchService = services.GetRequiredService<TwitchLiveService>();
+            var twitchUser = (await twitchService.GetUserFromName(new List<string>(){twitchUserName})).First();
+
             var db = services.GetRequiredService<IDatabase>();
-            TwitchConfigData twitchConfig = await db.GetAsync<TwitchConfigData>($"TwitchStreamers/{twitchUsername}");
+            TwitchConfigData twitchConfig = await db.GetAsync<TwitchConfigData>($"TwitchStreamers/{twitchUser.Id}");
             if (twitchConfig == null)
             {
                 twitchConfig = new TwitchConfigData();
-                twitchConfig.TwitchChannelName = twitchUsername;
-                await db.PutAsync($"TwitchStreamers/{twitchUsername}", twitchConfig);
+                twitchConfig.TwitchId = twitchUser.Id;
+                twitchConfig.TwitchChannelName = twitchUser.Login;
+
+                await db.PutAsync($"TwitchStreamers/{twitchUser.Id}", twitchConfig);
             }
             return twitchConfig;
         }
@@ -36,11 +45,11 @@ namespace LoudGoose.Data
             int channels = data.Guilds.Sum(s => s.Value.Channels.Count);
             if (channels == 0)
             {
-                await db.DeleteAsync($"TwitchStreamers/{data.TwitchChannelName}");
+                await db.DeleteAsync($"TwitchStreamers/{data.TwitchId}");
                 return data;
             }
 
-            await db.PutAsync($"TwitchStreamers/{data.TwitchChannelName}", data);
+            await db.PutAsync($"TwitchStreamers/{data.TwitchId}", data);
             return data;
         }
     }
