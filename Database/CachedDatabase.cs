@@ -119,12 +119,16 @@ namespace LoudGoose.Database
                 var directoryName = Path.GetDirectoryName(filePath);
                 Directory.CreateDirectory(directoryName);
 
+                var formatting = Formatting.None;
+#if DEBUG
+                formatting = Formatting.Indented;
+#endif
                 await File.WriteAllTextAsync(filePath, JsonConvert.SerializeObject(new OfflineObject
                 {
                     Json = dataJson,
                     Key = path,
                     LastAccessed = DateTime.Now
-                }));
+                }, formatting));
             }
         }
 
