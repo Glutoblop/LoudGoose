@@ -32,6 +32,14 @@ namespace LoudGoose.Data
         public static async Task<TwitchConfigData> Update(IServiceProvider services, TwitchConfigData data)
         {
             var db = services.GetRequiredService<IDatabase>();
+
+            int channels = data.Guilds.Sum(s => s.Value.Channels.Count);
+            if (channels == 0)
+            {
+                await db.DeleteAsync($"TwitchStreamers/{data.TwitchChannelName}");
+                return data;
+            }
+
             await db.PutAsync($"TwitchStreamers/{data.TwitchChannelName}", data);
             return data;
         }
