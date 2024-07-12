@@ -33,7 +33,7 @@ namespace LoudGoose.TwitchLive
                 }
             };
 
-            Monitor = new LiveStreamMonitorService(API, 30);
+            Monitor = new LiveStreamMonitorService(API, 30, 100);
 
             Monitor.OnStreamOnline += Monitor_OnStreamOnline;
             Monitor.OnStreamOffline += Monitor_OnStreamOffline;
@@ -70,24 +70,24 @@ namespace LoudGoose.TwitchLive
             await Task.Delay(-1);
         }
 
-        private void Monitor_OnStreamOnline(object sender, OnStreamOnlineArgs e)
+        private void Monitor_OnStreamOnline(object? sender, OnStreamOnlineArgs e)
         {
             Console.WriteLine($"Monitor_OnStreamOnline: {e.Stream.UserName}");
             OnStreamOnline?.Invoke(e);
         }
 
-        private void Monitor_OnStreamOffline(object sender, OnStreamOfflineArgs e)
+        private void Monitor_OnStreamOffline(object? sender, OnStreamOfflineArgs e)
         {
             Console.WriteLine($"Monitor_OnStreamOffline: {e.Stream.UserName}");
             OnStreamOffline?.Invoke(e);
         }
 
-        private void Monitor_OnChannelsSet(object sender, OnChannelsSetArgs e)
+        private void Monitor_OnChannelsSet(object? sender, OnChannelsSetArgs e)
         {
             Console.WriteLine($"Monitor_OnChannelsSet");
         }
 
-        private void Monitor_OnServiceStarted(object sender, OnServiceStartedArgs e)
+        private void Monitor_OnServiceStarted(object? sender, OnServiceStartedArgs e)
         {
             Console.WriteLine($"Monitor_OnServiceStarted");
         }
