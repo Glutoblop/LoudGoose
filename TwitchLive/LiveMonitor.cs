@@ -84,7 +84,8 @@ namespace LoudGoose.TwitchLive
 
         private void Monitor_OnChannelsSet(object? sender, OnChannelsSetArgs e)
         {
-            Console.WriteLine($"Monitor_OnChannelsSet");
+            string channels = _Usernames.Aggregate("", (current, eChannel) => current + $"* {eChannel}\n");
+            Console.WriteLine($"Monitor_OnChannelsSet:\n{channels}");
         }
 
         private void Monitor_OnServiceStarted(object? sender, OnServiceStartedArgs e)
