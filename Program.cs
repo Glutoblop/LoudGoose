@@ -67,7 +67,7 @@ namespace LoudGoose
             await db.Init("LoudGooseCache");
 
             TwitchLiveService twitchService = services.GetRequiredService<TwitchLiveService>();
-            twitchService.Init(config["ClientId"], config["AccessToken"]);
+            await twitchService.Init(config["ClientId"], config["Secret"]);
 
             client.Log += async (LogMessage msg) => { Console.WriteLine($"[{DateTime.Now:t}] Log: {msg}"); };
             sCommands.Log += async (LogMessage msg) => { Console.WriteLine($"[{DateTime.Now:t}] Interaction: {msg}"); };
@@ -83,14 +83,14 @@ namespace LoudGoose
                     if (clientReady) continue;
                 }
 
-                services.GetRequiredService<TwitchLiveService>().Start();
-
                 clientReady = true;
             };
 
             client.Connected += async () =>
             {
-                services.GetRequiredService<TwitchLiveService>().Start();
+                var twitchService = services.GetRequiredService<TwitchLiveService>();
+                await twitchService.RefreshAuthToken();
+                twitchService.Start();
             };
 
             client.Disconnected += exception =>

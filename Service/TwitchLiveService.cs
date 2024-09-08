@@ -3,20 +3,26 @@ using Discord.WebSocket;
 using LoudGoose.Core.Interfaces;
 using LoudGoose.Data;
 using Microsoft.Extensions.DependencyInjection;
+using Newtonsoft.Json;
 using TwitchLib.Api;
 using TwitchLib.Api.Helix.Models.Users.GetUsers;
 using TwitchLib.Api.Services;
 using TwitchLib.Api.Services.Events;
 using TwitchLib.Api.Services.Events.LiveStreamMonitor;
-using Stream = TwitchLib.Api.Helix.Models.Streams.GetStreams.Stream;
 
 namespace LoudGoose.Service
 {
     public class TwitchLiveService
     {
+        private class AuthResponse
+        {
+            public string access_token;
+        }
+
         private readonly IServiceProvider _Services;
 
         private string _ClientId;
+        private string _Secret;
         private string _AccessToken;
 
         private LiveStreamMonitorService _Monitor;
@@ -29,34 +35,66 @@ namespace LoudGoose.Service
             _Services = services;
         }
 
-        public void Init(string clientId, string accessToken)
+        public async Task Init(string clientId, string secret)
         {
             _ClientId = clientId;
-            _AccessToken = accessToken;
-
-            _API = new TwitchAPI
-            {
-                Settings =
-                {
-                    ClientId = _ClientId,
-                    AccessToken = _AccessToken
-                }
-            };
-
-            _Monitor = new LiveStreamMonitorService(_API, 30, 100);
-
-            _Monitor.OnStreamOnline += Monitor_OnStreamOnline;
-            _Monitor.OnStreamOffline += Monitor_OnStreamOffline;
-
-            _Monitor.OnServiceStarted += Monitor_OnServiceStarted;
-            _Monitor.OnChannelsSet += Monitor_OnChannelsSet;
+            _Secret = secret;
         }
-
 
         public async Task<List<User>> GetUserFromName(List<string> twitchUserName)
         {
             GetUsersResponse? userResponse = await _API.Helix.Users.GetUsersAsync(null, twitchUserName, _AccessToken);
             return userResponse.Users.ToList();
+        }
+
+        public async Task RefreshAuthToken()
+        {
+            var url = "https://id.twitch.tv/oauth2/token?" + $"client_id={_ClientId}&client_secret={_Secret}&grant_type=client_credentials";
+
+            var values = new Dictionary<string, string>
+              {
+                  { "client_id", _ClientId },
+                  { "client_secret", _Secret },
+                  { "grant_type", "client_credentials" }
+              };
+
+            var content = new FormUrlEncodedContent(values);
+
+            using var client = new HttpClient();
+            var request = client.PostAsync(url, content);
+            var response = await request;
+
+            if (response.StatusCode == System.Net.HttpStatusCode.OK)
+            {
+                try
+                {
+                    var responseJson = await response.Content.ReadAsStringAsync();
+
+                    var jsonAuth = JsonConvert.DeserializeObject<AuthResponse>(responseJson);
+                    _AccessToken = jsonAuth.access_token;
+
+                    _API = new TwitchAPI
+                    {
+                        Settings =
+                        {
+                            ClientId = _ClientId,
+                            AccessToken = _AccessToken
+                        }
+                    };
+
+                    _Monitor = new LiveStreamMonitorService(_API, 30, 100);
+
+                    _Monitor.OnStreamOnline += Monitor_OnStreamOnline;
+                    _Monitor.OnStreamOffline += Monitor_OnStreamOffline;
+
+                    _Monitor.OnServiceStarted += Monitor_OnServiceStarted;
+                    _Monitor.OnChannelsSet += Monitor_OnChannelsSet;
+                }
+                catch (Exception e)
+                {
+                    _Services.GetRequiredService<ILogger>()?.Log($"TWITCH AUTH FAILED");
+                }
+            }
         }
 
         public void Start()
@@ -110,16 +148,17 @@ namespace LoudGoose.Service
 
         private void Monitor_OnStreamOnline(object? sender, OnStreamOnlineArgs e)
         {
+
             Console.WriteLine($"Monitor_OnStreamOnline: {e.Stream.UserName}");
 
-            Stream? streamData = e.Stream;
+            TwitchLib.Api.Helix.Models.Streams.GetStreams.Stream? streamData = e.Stream;
             Task.Run(() => Task_StreamOnline(streamData.UserLogin));
         }
 
         private void Monitor_OnStreamOffline(object? sender, OnStreamOfflineArgs e)
         {
             Console.WriteLine($"Monitor_OnStreamOffline: {e.Stream.UserName}");
-            Stream? streamData = e.Stream;
+            TwitchLib.Api.Helix.Models.Streams.GetStreams.Stream? streamData = e.Stream;
             Task.Run(() => Task_StreamOffline(streamData.UserLogin));
         }
 
