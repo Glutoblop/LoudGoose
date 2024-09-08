@@ -67,7 +67,7 @@ namespace LoudGoose.Service
         private async void Restart()
         {
             if (_Monitor.Enabled)
-            { 
+            {
                 _Monitor.Stop();
             }
 
@@ -132,6 +132,17 @@ namespace LoudGoose.Service
         private void Monitor_OnServiceStarted(object? sender, OnServiceStartedArgs e)
         {
             Console.WriteLine($"Monitor_OnServiceStarted");
+
+            var streams = _Monitor.LiveStreams.Select(s => s.Value.UserName).ToList();
+            Task.Run(async () => await Task_CatchupOnlineCheck(streams));
+        }
+
+        private async Task Task_CatchupOnlineCheck(List<string> twitchUserNames)
+        {
+            foreach (var user in twitchUserNames)
+            {
+                await Task_StreamOnline(user);
+            }
         }
 
         private async Task Task_StreamOnline(string twitchUsername)
