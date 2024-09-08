@@ -49,6 +49,12 @@ namespace LoudGoose.Service
 
         public async Task RefreshAuthToken()
         {
+            if (_Monitor != null)
+            {
+                _Monitor.Stop();
+                _Monitor = null;
+            }
+
             var url = "https://id.twitch.tv/oauth2/token?" + $"client_id={_ClientId}&client_secret={_Secret}&grant_type=client_credentials";
 
             var values = new Dictionary<string, string>
