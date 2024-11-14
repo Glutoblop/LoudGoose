@@ -110,6 +110,12 @@ namespace LoudGoose.Service
 
         private async void Restart()
         {
+            if (_Monitor == null)
+            {
+                Console.WriteLine("Monitor is null, likely twitch auth issue");
+                return;
+            }
+
             if (_Monitor.Enabled)
             {
                 _Monitor.Stop();
