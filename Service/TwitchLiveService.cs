@@ -218,6 +218,7 @@ namespace LoudGoose.Service
 
                 TwitchConfigData config = await TwitchConfigData.GetOrCreate(_Services, twitchUsername);
 
+                //Check each guild.
                 foreach (KeyValuePair<ulong, TwitchGuildData> guildConfig in config.Guilds)
                 {
                     ulong guildId = guildConfig.Key;
@@ -226,6 +227,7 @@ namespace LoudGoose.Service
 
                     TwitchGuildData guildData = guildConfig.Value;
 
+                    //Check the channels of this guild that have been configured for a message.
                     foreach (KeyValuePair<ulong, TwitchChannelData> channelConfig in guildData.Channels)
                     {
                         ulong channelId = channelConfig.Key;
@@ -234,18 +236,39 @@ namespace LoudGoose.Service
 
                         TwitchChannelData channelData = channelConfig.Value;
 
-                        foreach (ulong msgId in channelData.Messages)
+                        bool resendMessage = true;
+
+                        for (int i = channelData.Messages.Count - 1; i >= 0; i--)
                         {
+                            ulong msgId = channelData.Messages[i];
                             var msg = await channel.GetMessageAsync(msgId);
-                            if (msg == null) continue;
+                            if (msg == null)
+                            {
+                                //Remove messages that dont exist
+                                channelData.Messages.RemoveAt(i);
+                                continue;
+                            }
+
+                            //If there is only 1 message left, and it exists, then you don't need to resend the message again.
+                            if (i == channelData.Messages.Count - 1)
+                            {
+                                resendMessage = false;
+                                break;
+                            }
+
                             await msg.DeleteAsync();
                         }
-                        config.Guilds[guildId].Channels[channelId].Messages.Clear();
 
-                        var msgSent = await channel.SendMessageAsync(
-                            $"{channelData.CustomDescription}\nhttps://twitch.tv/{twitchUsername}"
-                        );
-                        config.Guilds[guildId].Channels[channelId].Messages.Add(msgSent.Id);
+                        if (resendMessage)
+                        {
+                            config.Guilds[guildId].Channels[channelId].Messages.Clear();
+
+                            var msgSent = await channel.SendMessageAsync(
+                                $"{channelData.CustomDescription}\nhttps://twitch.tv/{twitchUsername}"
+                            );
+                            config.Guilds[guildId].Channels[channelId].Messages.Add(msgSent.Id);
+                        }
+
                         await TwitchConfigData.Update(_Services, config);
                     }
                 }
