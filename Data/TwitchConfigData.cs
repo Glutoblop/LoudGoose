@@ -1,4 +1,5 @@
-﻿using LoudGoose.Core.Interfaces;
+﻿using Discord;
+using LoudGoose.Core.Interfaces;
 using LoudGoose.Service;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -52,16 +53,47 @@ namespace LoudGoose.Data
             await db.PutAsync($"TwitchStreamers/{data.TwitchId}", data);
             return data;
         }
+
+        public static async Task<bool> IsConfiguredOn(IServiceProvider services, IChannel channel)
+        {
+            var db = services.GetRequiredService<IDatabase>();
+
+            var textChannel = channel as ITextChannel;
+            if (textChannel != null)
+            {
+                TwitchConfigData? config = null;
+                await db.GetAllAsync<TwitchConfigData>("TwitchStreamers", (path, data) =>
+                {
+                    foreach (var guild in data.Guilds)
+                    {
+                        if (guild.Value.Channels.ContainsKey(channel.Id))
+                        {
+                            config = data;
+                            return false;
+                        }
+                    }
+                    return true;
+                });
+
+                if(config != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
     public class TwitchGuildData
     {
         public ulong GuildId { get; set; }
 
-        public Dictionary<ulong, TwitchChannelData> Channels { get; set; } = new();
+        /// <summary>Discord ChannelId To Twitch Announcement Data</summary>
+        public Dictionary<ulong, TwitchAnouncementData> Channels { get; set; } = new();
     }
 
-    public class TwitchChannelData
+    public class TwitchAnouncementData
     {
         /// <summary>The message to send when they go live.</summary>
         public string CustomDescription { get; set; }
