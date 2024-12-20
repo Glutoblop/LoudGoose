@@ -17,7 +17,6 @@ namespace LoudGoose
             _Services = services;
         }
 
-        [EnabledInDm(false)]
         [DefaultMemberPermissions(GuildPermission.Administrator)]
         [SlashCommand("add_twitch_notification", "Add notification for this twitch channel going live.", runMode: RunMode.Async)]
         public async Task AddTwitchNotification(ITextChannel channel, string twitchChannelName, string customDescription)
@@ -33,7 +32,84 @@ namespace LoudGoose
             });
         }
 
-        [EnabledInDm(false)]
+        [DefaultMemberPermissions(GuildPermission.Administrator)]
+        [SlashCommand("add_twitch_category_restriction", "Only show notifications in this channel if containing category name.", runMode: RunMode.Async)]
+        public async Task RestrictCategoryName(ITextChannel channel, string categoryName)
+        {
+            await DeferAsync(true);
+
+            var db = _Services.GetRequiredService<IDatabase>();
+
+            var categoryData = await db.GetAsync<CategoryData>($"SupportedCategories/{channel.Id}");
+
+            if (categoryData == null)
+            {
+                categoryData = new CategoryData();
+                categoryData.ChannelId = channel.Id;
+                categoryData.SupportedCategories = new();
+            }
+
+            if (!categoryData.SupportedCategories.Contains(categoryName))
+            {
+                categoryData.SupportedCategories.Add(categoryName);
+            }
+
+            var categories = "";
+            for (int i = 0; i < categoryData.SupportedCategories.Count; i++)
+            {
+                categories += $"* {categoryData.SupportedCategories[i]}";
+                if (i != categoryData.SupportedCategories.Count - 1)
+                {
+                    categories += "\n";
+                }
+            }
+
+            await ModifyOriginalResponseAsync(properties =>
+            {
+                properties.Content = $"Notifications inside {channel.Mention} will only appear if being streamed under the categories:\n{categories}";
+            });
+        }
+
+        [DefaultMemberPermissions(GuildPermission.Administrator)]
+        [SlashCommand("list_twitch_category_restriction", "Only show notifications in this channel if containing category name.", runMode: RunMode.Async)]
+        public async Task ListRestrictCategoryName(ITextChannel channel, string categoryName)
+        {
+            await DeferAsync(true);
+
+            var db = _Services.GetRequiredService<IDatabase>();
+
+            var categoryData = await db.GetAsync<CategoryData>($"SupportedCategories/{channel.Id}");
+
+            if (categoryData == null)
+            {
+                categoryData = new CategoryData();
+                categoryData.ChannelId = channel.Id;
+                categoryData.SupportedCategories = new();
+            }
+
+            if (!categoryData.SupportedCategories.Contains(categoryName))
+            {
+                categoryData.SupportedCategories.Add(categoryName);
+            }
+
+            var categories = "";
+            for (int i = 0; i < categoryData.SupportedCategories.Count; i++)
+            {
+                categories += $"* {categoryData.SupportedCategories[i]}";
+                if (i != categoryData.SupportedCategories.Count - 1)
+                {
+                    categories += "\n";
+                }
+            }
+
+            await db.PutAsync($"SupportedCategories/{channel.Id}", categoryData);
+
+            await ModifyOriginalResponseAsync(properties =>
+            {
+                properties.Content = $"Notifications inside {channel.Mention} will only appear if being streamed under the categories:\n{categories}";
+            });
+        }
+
         [DefaultMemberPermissions(GuildPermission.Administrator)]
         [SlashCommand("list_twitch_notification", "List all configured TwitchChannels inside this DiscordChannel.", runMode: RunMode.Async)]
         public async Task ListTwitchNotification(ITextChannel channel)
@@ -49,13 +125,13 @@ namespace LoudGoose
                 return false;
             });
 
-            for(int i = configs.Count - 1; i >= 0; i--)
+            for (int i = configs.Count - 1; i >= 0; i--)
             {
                 var config = configs[i];
 
                 if (config.Guilds.TryGetValue(Context.Guild.Id, out TwitchGuildData? guildData))
                 {
-                    if(guildData.Channels.TryGetValue(channel.Id, out TwitchChannelData? channelData))
+                    if (guildData.Channels.TryGetValue(channel.Id, out TwitchChannelData? channelData))
                     {
                         continue;
                     }
@@ -89,7 +165,6 @@ namespace LoudGoose
             });
         }
 
-        [EnabledInDm(false)]
         [DefaultMemberPermissions(GuildPermission.Administrator)]
         [SlashCommand("get_twitch_notification", "Get info about twitch notification of TwitchChannel inside a DiscordChannel.", runMode: RunMode.Async)]
         public async Task GetTwitchData(ITextChannel channel, string twitchChannelName)
@@ -118,7 +193,7 @@ namespace LoudGoose
                 return;
             }
 
-            if(!config.Guilds.TryGetValue(Context.Guild.Id, out TwitchGuildData? guildData))
+            if (!config.Guilds.TryGetValue(Context.Guild.Id, out TwitchGuildData? guildData))
             {
                 await ModifyOriginalResponseAsync(properties =>
                 {
@@ -127,7 +202,7 @@ namespace LoudGoose
                 return;
             }
 
-            if(!guildData.Channels.TryGetValue(channel.Id, out TwitchChannelData? channelData))
+            if (!guildData.Channels.TryGetValue(channel.Id, out TwitchChannelData? channelData))
             {
                 await ModifyOriginalResponseAsync(properties =>
                 {
@@ -145,7 +220,6 @@ namespace LoudGoose
             });
         }
 
-        [EnabledInDm(false)]
         [DefaultMemberPermissions(GuildPermission.Administrator)]
         [SlashCommand("remove_twitch_notification", "Remove twitch username notification from this channel.", runMode: RunMode.Async)]
         public async Task RemoveTwitchNotification(ITextChannel channel, string twitchChannelName)
