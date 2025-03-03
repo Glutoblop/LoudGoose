@@ -251,18 +251,19 @@ namespace LoudGoose.Service
                         var categoryData = await CategoryData.GetOrCreate(_Services, channel);
                         var playedGame = twitchStream.GameName.ToLowerInvariant();
                         //If there are no configured games, then let everything through, otherwise the game title has to be in the list to announce the stream.
-                        if(categoryData.SupportedCategories.Count != 0 && !categoryData.SupportedCategories.Contains(playedGame))
+                        if (categoryData.SupportedCategories.Count != 0 && !categoryData.SupportedCategories.Contains(playedGame))
                         {
                             await Task_StreamOffline(twitchStream);
                             return;
                         }
 
                         bool resendMessage = true;
+                        IMessage? msg = null;
 
                         for (int i = channelData.Messages.Count - 1; i >= 0; i--)
                         {
                             ulong msgId = channelData.Messages[i];
-                            var msg = await channel.GetMessageAsync(msgId);
+                            msg = await channel.GetMessageAsync(msgId);
                             if (msg == null)
                             {
                                 //Remove messages that dont exist
@@ -278,6 +279,13 @@ namespace LoudGoose.Service
                             }
 
                             await msg.DeleteAsync();
+                            msg = null;
+                        }
+
+                        var description = twitchStream.Title;
+                        if (!string.IsNullOrEmpty(channelData.CustomDescription))
+                        {
+                            description = channelData.CustomDescription;
                         }
 
                         if (resendMessage)
@@ -285,9 +293,17 @@ namespace LoudGoose.Service
                             config.Guilds[guildId].Channels[channelId].Messages.Clear();
 
                             var msgSent = await channel.SendMessageAsync(
-                                $"{channelData.CustomDescription}\nhttps://twitch.tv/{twitchUsername}"
+                                $"{description}\nhttps://twitch.tv/{twitchUsername}"
                             );
                             config.Guilds[guildId].Channels[channelId].Messages.Add(msgSent.Id);
+                        }
+                        //Update message instead
+                        else if(msg is IUserMessage userMessage && userMessage != null)
+                        {
+                            await userMessage.ModifyAsync(s =>
+                            {
+                                s.Content = $"{description}\nhttps://twitch.tv/{twitchUsername}";
+                            });
                         }
 
                         await TwitchConfigData.Update(_Services, config);

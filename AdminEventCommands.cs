@@ -19,7 +19,7 @@ namespace LoudGoose
 
         [DefaultMemberPermissions(GuildPermission.Administrator)]
         [SlashCommand("add_twitch_notification", "Add notification for this twitch channel going live.", runMode: RunMode.Async)]
-        public async Task AddTwitchNotification(string twitchChannelName, string customDescription)
+        public async Task AddTwitchNotification(string twitchChannelName, string customDescription = "")
         {
             await DeferAsync(true);
 
