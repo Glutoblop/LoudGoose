@@ -292,18 +292,30 @@ namespace LoudGoose.Service
                         {
                             config.Guilds[guildId].Channels[channelId].Messages.Clear();
 
-                            var msgSent = await channel.SendMessageAsync(
+                            try
+                            {
+                                var msgSent = await channel.SendMessageAsync(
                                 $"{description}\nhttps://twitch.tv/{twitchUsername}"
                             );
-                            config.Guilds[guildId].Channels[channelId].Messages.Add(msgSent.Id);
+                                config.Guilds[guildId].Channels[channelId].Messages.Add(msgSent.Id);
+                            }
+                            catch (Exception ex)
+                            {
+                            }
                         }
                         //Update message instead
-                        else if(msg is IUserMessage userMessage && userMessage != null)
+                        else if (msg is IUserMessage userMessage && userMessage != null)
                         {
-                            await userMessage.ModifyAsync(s =>
+                            try
                             {
-                                s.Content = $"{description}\nhttps://twitch.tv/{twitchUsername}";
-                            });
+                                await userMessage.ModifyAsync(s =>
+                                {
+                                    s.Content = $"{description}\nhttps://twitch.tv/{twitchUsername}";
+                                });
+                            }
+                            catch (Exception ex)
+                            {
+                            }
                         }
 
                         await TwitchConfigData.Update(_Services, config);
