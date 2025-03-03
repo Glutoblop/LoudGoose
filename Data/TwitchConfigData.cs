@@ -9,10 +9,8 @@ namespace LoudGoose.Data
     //Each Guild can have multiple channels
     //Each Channel can have multiple messages
 
-
     public class TwitchConfigData
     {
-
         /// <summary>The username of this twitch streamer</summary>
         public string TwitchChannelName { get; set; }
 
