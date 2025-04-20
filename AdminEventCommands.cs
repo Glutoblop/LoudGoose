@@ -18,8 +18,8 @@ namespace LoudGoose
         }
 
         [DefaultMemberPermissions(GuildPermission.Administrator)]
-        [SlashCommand("add_twitch_notification", "Add notification for this twitch channel going live.", runMode: RunMode.Async)]
-        public async Task AddTwitchNotification(string twitchChannelName, string customDescription = "")
+        [SlashCommand("set_twitch_notification", "Add notification for this twitch channel going live.", runMode: RunMode.Async)]
+        public async Task SetTwitchNotification(string twitchChannelName, string customDescription = "")
         {
             await DeferAsync(true);
 
@@ -164,7 +164,7 @@ namespace LoudGoose
             }
 
             var content = $"# {twitchChannelName}\n";
-            content += $"```{channelData.CustomDescription}```";
+            content += $"```{channelData.DescriptionOverride}```";
 
             await ModifyOriginalResponseAsync(properties =>
             {

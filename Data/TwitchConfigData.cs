@@ -94,7 +94,7 @@ namespace LoudGoose.Data
     public class TwitchAnouncementData
     {
         /// <summary>The message to send when they go live.</summary>
-        public string CustomDescription { get; set; }
+        public string DescriptionOverride { get; set; }
 
         public List<ulong> Messages { get; set; } = new();
     }

@@ -157,16 +157,13 @@ namespace LoudGoose.Service
 
             if (config.Guilds[guildId].Channels.ContainsKey(discordChannelId))
             {
-                config.Guilds[guildId].Channels[discordChannelId] = new TwitchAnouncementData()
-                {
-                    CustomDescription = customDescription
-                };
+                config.Guilds[guildId].Channels[discordChannelId].DescriptionOverride = customDescription;
             }
             else
             {
                 config.Guilds[guildId].Channels.Add(discordChannelId, new TwitchAnouncementData()
                 {
-                    CustomDescription = customDescription
+                    DescriptionOverride = customDescription
                 });
             }
             await TwitchConfigData.Update(_Services, config);
@@ -283,10 +280,13 @@ namespace LoudGoose.Service
                         }
 
                         var description = twitchStream.Title;
-                        if (!string.IsNullOrEmpty(channelData.CustomDescription))
+                        if (!string.IsNullOrEmpty(channelData.DescriptionOverride))
                         {
-                            description = channelData.CustomDescription;
+                            description = channelData.DescriptionOverride;
                         }
+
+                        //The content that the next message content COULD be.
+                        var nextMsgContent = $"{description}\nhttps://twitch.tv/{twitchUsername}";
 
                         if (resendMessage)
                         {
@@ -295,7 +295,7 @@ namespace LoudGoose.Service
                             try
                             {
                                 var msgSent = await channel.SendMessageAsync(
-                                $"{description}\nhttps://twitch.tv/{twitchUsername}"
+                                nextMsgContent
                             );
                                 config.Guilds[guildId].Channels[channelId].Messages.Add(msgSent.Id);
                             }
@@ -307,16 +307,15 @@ namespace LoudGoose.Service
                         else if (msg is IUserMessage userMessage && userMessage != null)
                         {
                             //If the description isn't the same, then refresh the data + message.
-                            if (description != channelData.CustomDescription)
+                            if (nextMsgContent != msg.Content)
                             {
                                 try
                                 {
-                                    config.Guilds[guildId].Channels[channelId].CustomDescription = description;
                                     //Don't update here, it gets updated below and that would cause double updates. 
 
                                     await userMessage.ModifyAsync(s =>
                                     {
-                                        s.Content = $"{description}\nhttps://twitch.tv/{twitchUsername}";
+                                        s.Content = nextMsgContent;
                                     });
                                 }
                                 catch (Exception ex)
