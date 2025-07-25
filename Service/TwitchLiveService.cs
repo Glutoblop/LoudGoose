@@ -222,7 +222,9 @@ namespace LoudGoose.Service
 
             try
             {
-                DiscordSocketClient client = _Services.GetRequiredService<DiscordSocketClient>();
+                DiscordSocketClient socketClient = _Services.GetRequiredService<DiscordSocketClient>();
+                IDiscordClient client = socketClient as IDiscordClient;
+                if(client == null) return;
 
                 TwitchConfigData config = await TwitchConfigData.GetOrCreate(_Services, twitchUsername);
 
@@ -230,7 +232,7 @@ namespace LoudGoose.Service
                 foreach (KeyValuePair<ulong, TwitchGuildData> guildConfig in config.Guilds)
                 {
                     ulong guildId = guildConfig.Key;
-                    SocketGuild? guild = client.GetGuild(guildId);
+                    var guild = await client.GetGuildAsync(guildId);
                     if (guild == null) continue;
 
                     TwitchGuildData guildData = guildConfig.Value;
@@ -239,7 +241,7 @@ namespace LoudGoose.Service
                     foreach (KeyValuePair<ulong, TwitchAnouncementData> channelConfig in guildData.Channels)
                     {
                         ulong channelId = channelConfig.Key;
-                        ITextChannel? channel = guild.GetChannel(channelId) as ITextChannel;
+                        ITextChannel? channel = await guild.GetChannelAsync(channelId) as ITextChannel;
                         if (channel == null) continue;
 
                         TwitchAnouncementData channelData = channelConfig.Value;
