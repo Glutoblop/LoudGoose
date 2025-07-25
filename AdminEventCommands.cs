@@ -218,6 +218,54 @@ namespace LoudGoose
             });
         }
 
+        [DefaultMemberPermissions(GuildPermission.Administrator)]
+        [SlashCommand("remove_all_twitch_notifications", "Remove twitch username notification from this channel.", runMode: RunMode.Async)]
+        public async Task RemoveAllTwitchNotification()
+        {
+            await DeferAsync(true);
+
+            IChannel channel = await Context.Client.GetChannelAsync(Context.Interaction.ChannelId.Value);
+            if (channel is not ITextChannel textChannel)
+            {
+                await ModifyOriginalResponseAsync(properties =>
+                {
+                    properties.Content = $"Can only use command in Text Channel.";
+                });
+                return;
+            }
+
+            var guildId = Context.Guild.Id;
+            var channelId = channel.Id;
+
+            var db = _Services.GetRequiredService<IDatabase>();
+
+            Dictionary<string, TwitchConfigData> configs = new();
+            await db.GetAllAsync<TwitchConfigData>($"TwitchStreamers", (path, data) =>
+            {
+                configs.TryAdd(path, data);
+                return false;
+            });
+
+            foreach (KeyValuePair<string, TwitchConfigData> configPair in configs)
+            {
+                TwitchConfigData data = configPair.Value;
+                if (data.Guilds.ContainsKey(guildId))
+                {
+                    var channelData = data.Guilds[guildId];
+                    if (channelData.Channels.ContainsKey(channelId))
+                    {
+                        data.Guilds[guildId].Channels.Remove(channelId);
+                        await TwitchConfigData.Update(_Services, data);
+                    }
+                }
+            }
+
+            await ModifyOriginalResponseAsync(properties =>
+            {
+                properties.Content = $"Removed all notifications from {textChannel.Mention}.";
+            });
+        }
+
 
         #region CATEGORY RESTRICTION
 
