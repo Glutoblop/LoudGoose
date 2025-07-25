@@ -239,26 +239,36 @@ namespace LoudGoose
 
             var db = _Services.GetRequiredService<IDatabase>();
 
-            Dictionary<string, TwitchConfigData> configs = new();
+            List<TwitchConfigData> configs = new();
             await db.GetAllAsync<TwitchConfigData>($"TwitchStreamers", (path, data) =>
             {
-                configs.TryAdd(path, data);
+                configs.Add(data);
                 return false;
             });
 
-            foreach (KeyValuePair<string, TwitchConfigData> configPair in configs)
+            foreach (var config in configs)
             {
-                TwitchConfigData data = configPair.Value;
-                if (data.Guilds.ContainsKey(guildId))
+                if (config.Guilds.ContainsKey(guildId))
                 {
-                    var channelData = data.Guilds[guildId];
-                    if (channelData.Channels.ContainsKey(channelId))
+                    if (config.Guilds[guildId].Channels.ContainsKey(channelId))
                     {
-                        data.Guilds[guildId].Channels.Remove(channelId);
-                        await TwitchConfigData.Update(_Services, data);
+                        TwitchAnouncementData channelData = config.Guilds[guildId].Channels[channelId];
+
+                        foreach (ulong msgId in channelData.Messages)
+                        {
+                            var msg = await textChannel.GetMessageAsync(msgId);
+                            if (msg == null) continue;
+                            await msg.DeleteAsync();
+                        }
+
+                        config.Guilds[guildId].Channels.Remove(channelId);
+                        await TwitchConfigData.Update(_Services, config);
                     }
                 }
             }
+
+            TwitchLiveService twitchService = _Services.GetRequiredService<TwitchLiveService>();
+            twitchService.Start();
 
             await ModifyOriginalResponseAsync(properties =>
             {
