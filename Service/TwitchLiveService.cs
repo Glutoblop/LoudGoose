@@ -224,8 +224,11 @@ namespace LoudGoose.Service
             {
                 DiscordSocketClient socketClient = _Services.GetRequiredService<DiscordSocketClient>();
                 IDiscordClient client = socketClient as IDiscordClient;
-                Console.WriteLine($"StreamOnline - Grab Client");
-                if (client == null) return;
+                if (client == null)
+                {
+                    Console.WriteLine($"{twitchStream} failed because client is null.");
+                    return;
+                }
 
                 TwitchConfigData config = await TwitchConfigData.GetOrCreate(_Services, twitchUsername);
 
