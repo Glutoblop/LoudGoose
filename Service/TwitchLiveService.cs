@@ -224,8 +224,7 @@ namespace LoudGoose.Service
             {
                 DiscordSocketClient socketClient = _Services.GetRequiredService<DiscordSocketClient>();
                 IDiscordClient client = socketClient as IDiscordClient;
-                Console.WriteLine($"StreamOnline - Grab Client");
-                if (client == null) return;
+                if(client == null) return;
 
                 TwitchConfigData config = await TwitchConfigData.GetOrCreate(_Services, twitchUsername);
 
@@ -234,11 +233,7 @@ namespace LoudGoose.Service
                 {
                     ulong guildId = guildConfig.Key;
                     var guild = await client.GetGuildAsync(guildId);
-                    if (guild == null)
-                    {
-                        Console.WriteLine($"StreamOnline - Guild {guildId} missing.");
-                        continue;
-                    }
+                    if (guild == null) continue;
 
                     TwitchGuildData guildData = guildConfig.Value;
 
@@ -247,11 +242,7 @@ namespace LoudGoose.Service
                     {
                         ulong channelId = channelConfig.Key;
                         ITextChannel? channel = await guild.GetChannelAsync(channelId) as ITextChannel;
-                        if (channel == null)
-                        {
-                            Console.WriteLine($"StreamOnline - Channel {channelId} not found.");
-                            continue;
-                        }
+                        if (channel == null) continue;
 
                         TwitchAnouncementData channelData = channelConfig.Value;
 
@@ -261,8 +252,6 @@ namespace LoudGoose.Service
                         //If there are no configured games, then let everything through, otherwise the game title has to be in the list to announce the stream.
                         if (categoryData.SupportedCategories.Count != 0 && !categoryData.SupportedCategories.Contains(playedGame))
                         {
-                            Console.WriteLine($"Dofus Category not set - {playedGame} instead.");
-
                             await Task_StreamOffline(twitchStream);
                             return;
                         }
@@ -314,7 +303,6 @@ namespace LoudGoose.Service
                             }
                             catch (Exception ex)
                             {
-                                Console.WriteLine($"Resent message failure: {ex}");
                             }
                         }
                         //Update message instead
@@ -334,7 +322,6 @@ namespace LoudGoose.Service
                                 }
                                 catch (Exception ex)
                                 {
-                                    Console.WriteLine($"Update msg failure - {ex}");
                                 }
                             }
                         }
